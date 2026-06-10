@@ -9,6 +9,12 @@ from ledgerline.domain.events.account_events import (
     MoneyWithdrawn,
 )
 from ledgerline.domain.events.base import Event, utcnow
+from ledgerline.domain.events.customer_events import (
+    AddressUpdated,
+    CustomerRegistered,
+    EmailUpdated,
+    PhoneAdded,
+)
 from ledgerline.domain.events.transfer_events import (
     TransferCompleted,
     TransferConverted,
@@ -33,6 +39,10 @@ EVENT_TYPES: dict[str, type[Event]] = {
         TransferCompleted,
         TransferFailed,
         TransferConverted,
+        CustomerRegistered,
+        EmailUpdated,
+        PhoneAdded,
+        AddressUpdated,
     )
 }
 
@@ -51,4 +61,8 @@ __all__ = [
     "TransferCompleted",
     "TransferFailed",
     "TransferConverted",
+    "CustomerRegistered",
+    "EmailUpdated",
+    "PhoneAdded",
+    "AddressUpdated",
 ]

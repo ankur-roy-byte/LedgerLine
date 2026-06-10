@@ -2,5 +2,6 @@
 from __future__ import annotations
 
 from ledgerline.domain.aggregates.account import Account
+from ledgerline.domain.aggregates.customer import Customer
 
-__all__ = ["Account"]
+__all__ = ["Account", "Customer"]

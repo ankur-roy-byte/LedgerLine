@@ -53,3 +53,24 @@ class ConcurrencyError(DomainError):
     Raised by the event store when the expected version does not match the
     stored version. The caller should reload and retry the command.
     """
+
+
+# --- Customer / KYC ---
+class AlreadyRegisteredError(DomainError):
+    """A customer that already exists cannot be registered again."""
+
+
+class NotRegisteredError(DomainError):
+    """Operation attempted on a customer that was never registered."""
+
+
+class InvalidKycTransitionError(DomainError):
+    """An illegal KYC state transition was attempted."""
+
+
+class CustomerNotVerifiedError(DomainError):
+    """An account can only be opened for a KYC-verified customer."""
+
+
+class EmailAlreadyRegisteredError(DomainError):
+    """The email is already in use by another customer."""
