@@ -13,6 +13,10 @@ from ledgerline.domain.events.customer_events import (
     AddressUpdated,
     CustomerRegistered,
     EmailUpdated,
+    KycDocumentsSubmitted,
+    KycRejected,
+    KycResubmissionRequested,
+    KycVerified,
     PhoneAdded,
 )
 from ledgerline.domain.events.transfer_events import (
@@ -43,6 +47,10 @@ EVENT_TYPES: dict[str, type[Event]] = {
         EmailUpdated,
         PhoneAdded,
         AddressUpdated,
+        KycDocumentsSubmitted,
+        KycVerified,
+        KycRejected,
+        KycResubmissionRequested,
     )
 }
 
@@ -65,4 +73,8 @@ __all__ = [
     "EmailUpdated",
     "PhoneAdded",
     "AddressUpdated",
+    "KycDocumentsSubmitted",
+    "KycVerified",
+    "KycRejected",
+    "KycResubmissionRequested",
 ]

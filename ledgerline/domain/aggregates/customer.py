@@ -20,15 +20,25 @@ from ledgerline.domain.events.customer_events import (
     AddressUpdated,
     CustomerRegistered,
     EmailUpdated,
+    KycDocumentsSubmitted,
+    KycRejected,
+    KycResubmissionRequested,
+    KycVerified,
     PhoneAdded,
 )
 from ledgerline.domain.exceptions import (
     AlreadyRegisteredError,
     DomainError,
+    InvalidKycTransitionError,
     NotRegisteredError,
 )
-
-KYC_UNVERIFIED = "UNVERIFIED"
+from ledgerline.domain.policies.kyc import (
+    KYC_DOCUMENTS_SUBMITTED,
+    KYC_REJECTED,
+    KYC_UNVERIFIED,
+    KYC_VERIFIED,
+    can_transition,
+)
 
 
 class Customer:
@@ -61,6 +71,14 @@ class Customer:
                 self.phones = [*self.phones, event.phone]
             case AddressUpdated():
                 self.addresses = [*self.addresses, event.address]
+            case KycDocumentsSubmitted():
+                self.kyc_status = KYC_DOCUMENTS_SUBMITTED
+            case KycVerified():
+                self.kyc_status = KYC_VERIFIED
+            case KycRejected():
+                self.kyc_status = KYC_REJECTED
+            case KycResubmissionRequested():
+                self.kyc_status = KYC_UNVERIFIED
             case _:
                 raise DomainError(f"Customer cannot apply {type(event).__name__}")
         self.version += 1
@@ -82,6 +100,35 @@ class Customer:
     def update_address(self, address: str) -> None:
         self._require_registered()
         self._record(AddressUpdated(aggregate_id=self.id, customer_id=self.id, address=address))
+
+    # --- KYC ---
+    def submit_kyc_documents(self, document_refs: list[str]) -> None:
+        self._require_registered()
+        self._guard_kyc(KYC_DOCUMENTS_SUBMITTED)
+        self._record(
+            KycDocumentsSubmitted(aggregate_id=self.id, customer_id=self.id, document_refs=document_refs)
+        )
+
+    def verify_kyc(self, verified_by: str) -> None:
+        self._require_registered()
+        self._guard_kyc(KYC_VERIFIED)
+        self._record(KycVerified(aggregate_id=self.id, customer_id=self.id, verified_by=verified_by))
+
+    def reject_kyc(self, reason: str) -> None:
+        self._require_registered()
+        self._guard_kyc(KYC_REJECTED)
+        self._record(KycRejected(aggregate_id=self.id, customer_id=self.id, reason=reason))
+
+    def request_kyc_resubmission(self, reason: str) -> None:
+        self._require_registered()
+        self._guard_kyc(KYC_UNVERIFIED)
+        self._record(
+            KycResubmissionRequested(aggregate_id=self.id, customer_id=self.id, reason=reason)
+        )
+
+    @property
+    def is_kyc_verified(self) -> bool:
+        return self.kyc_status == KYC_VERIFIED
 
     # --- repository protocol ---
     def pull_changes(self) -> list[Event]:
@@ -109,6 +156,10 @@ class Customer:
     def _require_registered(self) -> None:
         if not self.is_registered:
             raise NotRegisteredError(f"Customer {self.id} is not registered")
+
+    def _guard_kyc(self, target: str) -> None:
+        if not can_transition(self.kyc_status, target):
+            raise InvalidKycTransitionError(f"Illegal KYC transition {self.kyc_status} -> {target}")
 
     def __repr__(self) -> str:
         return f"Customer(id={self.id}, v={self.version}, kyc={self.kyc_status})"

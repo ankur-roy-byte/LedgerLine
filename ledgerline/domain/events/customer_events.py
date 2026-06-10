@@ -34,3 +34,28 @@ class PhoneAdded(Event):
 class AddressUpdated(Event):
     customer_id: uuid.UUID
     address: str
+
+
+# --- KYC lifecycle ---
+@dataclass(frozen=True, kw_only=True)
+class KycDocumentsSubmitted(Event):
+    customer_id: uuid.UUID
+    document_refs: list[str]
+
+
+@dataclass(frozen=True, kw_only=True)
+class KycVerified(Event):
+    customer_id: uuid.UUID
+    verified_by: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class KycRejected(Event):
+    customer_id: uuid.UUID
+    reason: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class KycResubmissionRequested(Event):
+    customer_id: uuid.UUID
+    reason: str
