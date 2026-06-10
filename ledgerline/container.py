@@ -111,7 +111,16 @@ class Container:
         from ledgerline.application.command_handlers.initiate_transfer import (
             InitiateTransferHandler,
         )
+        from ledgerline.application.command_handlers.customer_kyc import (
+            RejectKycHandler,
+            RequestKycResubmissionHandler,
+            SubmitKycDocumentsHandler,
+            VerifyKycHandler,
+        )
         from ledgerline.application.command_handlers.open_account import OpenAccountHandler
+        from ledgerline.application.command_handlers.register_customer import (
+            RegisterCustomerHandler,
+        )
         from ledgerline.application.command_handlers.withdraw_money import WithdrawMoneyHandler
         from ledgerline.domain.commands import (
             DepositMoney,
@@ -121,6 +130,13 @@ class Container:
             UnfreezeAccount,
             WithdrawMoney,
         )
+        from ledgerline.domain.commands.customer_commands import (
+            RegisterCustomer,
+            RejectKyc,
+            RequestKycResubmission,
+            SubmitKycDocuments,
+            VerifyKyc,
+        )
 
         bus = CommandBus(lambda: self.unit_of_work(session))
         bus.register(OpenAccount, OpenAccountHandler())
@@ -129,6 +145,11 @@ class Container:
         bus.register(FreezeAccount, FreezeAccountHandler())
         bus.register(UnfreezeAccount, UnfreezeAccountHandler())
         bus.register(InitiateTransfer, InitiateTransferHandler(self.fx_provider()))
+        bus.register(RegisterCustomer, RegisterCustomerHandler())
+        bus.register(SubmitKycDocuments, SubmitKycDocumentsHandler())
+        bus.register(VerifyKyc, VerifyKycHandler())
+        bus.register(RejectKyc, RejectKycHandler())
+        bus.register(RequestKycResubmission, RequestKycResubmissionHandler())
         return bus
 
     def query_bus(self, session=None) -> QueryBus:

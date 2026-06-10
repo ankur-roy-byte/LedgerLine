@@ -17,12 +17,17 @@ from ledgerline.domain.exceptions import (
     AccountNotFrozenError,
     AggregateNotFoundError,
     AlreadyOpenedError,
+    AlreadyRegisteredError,
     ConcurrencyError,
     CurrencyMismatchError,
+    CustomerNotVerifiedError,
     DomainError,
+    EmailAlreadyRegisteredError,
     InsufficientFundsError,
     InvalidAmountError,
+    InvalidKycTransitionError,
     NotOpenedError,
+    NotRegisteredError,
 )
 from ledgerline.logging import get_logger
 
@@ -40,6 +45,11 @@ DOMAIN_STATUS: dict[type[DomainError], int] = {
     CurrencyMismatchError: 422,
     InvalidAmountError: 400,
     ConcurrencyError: 409,
+    AlreadyRegisteredError: 409,
+    NotRegisteredError: 404,
+    InvalidKycTransitionError: 409,
+    CustomerNotVerifiedError: 403,
+    EmailAlreadyRegisteredError: 409,
 }
 
 

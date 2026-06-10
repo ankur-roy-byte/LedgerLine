@@ -13,6 +13,9 @@ from ledgerline.infrastructure.projections.account_balance_projector import (
 from ledgerline.infrastructure.projections.customer_accounts_projector import (
     CustomerAccountsProjector,
 )
+from ledgerline.infrastructure.projections.customer_profile_projector import (
+    CustomerProfileProjector,
+)
 from ledgerline.infrastructure.projections.runner import ProjectionRunner
 from ledgerline.infrastructure.projections.suspicious_activity_projector import (
     SuspiciousActivityProjector,
@@ -45,5 +48,6 @@ def build_projection_runner(config: Mapping) -> ProjectionRunner:
             TransactionHistoryProjector(),
             SuspiciousActivityProjector(policy),
             CustomerAccountsProjector(),
+            CustomerProfileProjector(),
         ]
     )

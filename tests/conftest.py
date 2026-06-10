@@ -70,6 +70,19 @@ class World:
                 "GBP": {"INR": "105.0"},
             }
         )
+        from ledgerline.application.command_handlers.customer_kyc import (
+            SubmitKycDocumentsHandler,
+            VerifyKycHandler,
+        )
+        from ledgerline.application.command_handlers.register_customer import (
+            RegisterCustomerHandler,
+        )
+        from ledgerline.domain.commands.customer_commands import (
+            RegisterCustomer,
+            SubmitKycDocuments,
+            VerifyKyc,
+        )
+
         bus = CommandBus(self.unit_of_work)
         bus.register(OpenAccount, OpenAccountHandler())
         bus.register(DepositMoney, DepositMoneyHandler())
@@ -77,6 +90,9 @@ class World:
         bus.register(FreezeAccount, FreezeAccountHandler())
         bus.register(UnfreezeAccount, UnfreezeAccountHandler())
         bus.register(InitiateTransfer, InitiateTransferHandler(fx))
+        bus.register(RegisterCustomer, RegisterCustomerHandler())
+        bus.register(SubmitKycDocuments, SubmitKycDocumentsHandler())
+        bus.register(VerifyKyc, VerifyKycHandler())
         return bus
 
 

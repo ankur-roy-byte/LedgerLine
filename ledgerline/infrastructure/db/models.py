@@ -189,6 +189,23 @@ class AccountBalanceModel(db.Model):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
+class CustomerProfileModel(db.Model):
+    """Consolidated customer read model. Also acts as the email-uniqueness index
+    (the aggregate cannot enforce a global constraint)."""
+
+    __tablename__ = "customer_profiles"
+
+    customer_id: Mapped[uuid.UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True)
+    email: Mapped[str] = mapped_column(String(320), unique=True, nullable=False)
+    full_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    kyc_status: Mapped[str] = mapped_column(String(20), nullable=False, default="UNVERIFIED")
+    phones: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    addresses: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    registered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    last_event_seq: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+
+
 class CustomerAccountModel(db.Model):
     """One row per (customer, account) link — the source of truth for
     "what accounts does this customer hold?" (never stored in the aggregate)."""
