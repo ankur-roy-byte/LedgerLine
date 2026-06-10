@@ -1,0 +1,51 @@
+"""Domain events — immutable, frozen dataclasses, replayable."""
+from __future__ import annotations
+
+from ledgerline.domain.events.account_events import (
+    AccountFrozen,
+    AccountOpened,
+    AccountUnfrozen,
+    MoneyDeposited,
+    MoneyWithdrawn,
+)
+from ledgerline.domain.events.base import Event, utcnow
+from ledgerline.domain.events.transfer_events import (
+    TransferCompleted,
+    TransferCredited,
+    TransferDebited,
+    TransferFailed,
+    TransferInitiated,
+)
+
+# Registry used by the serializer (event_type string ↔ dataclass).
+EVENT_TYPES: dict[str, type[Event]] = {
+    cls.__name__: cls
+    for cls in (
+        AccountOpened,
+        MoneyDeposited,
+        MoneyWithdrawn,
+        AccountFrozen,
+        AccountUnfrozen,
+        TransferInitiated,
+        TransferDebited,
+        TransferCredited,
+        TransferCompleted,
+        TransferFailed,
+    )
+}
+
+__all__ = [
+    "Event",
+    "utcnow",
+    "EVENT_TYPES",
+    "AccountOpened",
+    "MoneyDeposited",
+    "MoneyWithdrawn",
+    "AccountFrozen",
+    "AccountUnfrozen",
+    "TransferInitiated",
+    "TransferDebited",
+    "TransferCredited",
+    "TransferCompleted",
+    "TransferFailed",
+]
