@@ -43,6 +43,10 @@ class CurrencyMismatchError(DomainError):
     """Operation mixes currencies, or tries to change an immutable currency."""
 
 
+class FxRateNotFoundError(DomainError):
+    """No FX rate is available for the requested currency pair."""
+
+
 class ConcurrencyError(DomainError):
     """Optimistic concurrency: the aggregate changed since it was loaded.
 

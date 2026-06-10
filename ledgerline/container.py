@@ -23,6 +23,7 @@ class Container:
         self.app = app
         self._redis = None
         self._llm = None
+        self._fx = None
 
     # ------------------------------------------------------------------ #
     # process-wide singletons
@@ -46,6 +47,13 @@ class Container:
         return RedisIdempotencyStore(
             self.redis, ttl_hours=self.app.config["IDEMPOTENCY_TTL_HOURS"]
         )
+
+    def fx_provider(self):
+        if self._fx is None:
+            from ledgerline.infrastructure.fx.static_fx_provider import StaticFxProvider
+
+            self._fx = StaticFxProvider.from_yaml(self.app.config["FX_RATES_PATH"])
+        return self._fx
 
     def llm_client(self):
         if self._llm is None:

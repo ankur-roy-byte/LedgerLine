@@ -1,0 +1,18 @@
+# Sample FX rates: units of <target> per 1 unit of <source>.
+# Replace with a live provider in production (same IFxRateProvider port).
+USD:
+  INR: "83.10"
+  EUR: "0.92"
+  GBP: "0.79"
+INR:
+  USD: "0.0120"
+  EUR: "0.0110"
+  GBP: "0.0095"
+EUR:
+  USD: "1.0900"
+  INR: "90.50"
+  GBP: "0.8600"
+GBP:
+  USD: "1.2700"
+  INR: "105.30"
+  EUR: "1.1600"

@@ -52,6 +52,15 @@ class Config:
     LARGE_WITHDRAWAL_THRESHOLD = os.getenv("LARGE_WITHDRAWAL_THRESHOLD", "50000")
     RAPID_TRANSFER_WINDOW_SECONDS = int(os.getenv("RAPID_TRANSFER_WINDOW_SECONDS", "60"))
     RAPID_TRANSFER_COUNT = int(os.getenv("RAPID_TRANSFER_COUNT", "5"))
+    # Per-currency large-withdrawal thresholds (₹50,000 ≠ $50,000). Falls back to
+    # LARGE_WITHDRAWAL_THRESHOLD for any currency not listed.
+    SUSPICIOUS_THRESHOLD_INR = os.getenv("SUSPICIOUS_THRESHOLD_INR", "50000")
+    SUSPICIOUS_THRESHOLD_USD = os.getenv("SUSPICIOUS_THRESHOLD_USD", "600")
+    SUSPICIOUS_THRESHOLD_EUR = os.getenv("SUSPICIOUS_THRESHOLD_EUR", "550")
+    SUSPICIOUS_THRESHOLD_GBP = os.getenv("SUSPICIOUS_THRESHOLD_GBP", "500")
+
+    # --- FX ---
+    FX_RATES_PATH = os.getenv("FX_RATES_PATH", "fx_rates.yaml")
 
     # --- LLM extension ---
     LLM_PROVIDER = os.getenv("LLM_PROVIDER", "anthropic")
