@@ -16,9 +16,15 @@ from ledgerline.domain.commands import (
     OpenAccount,
     WithdrawMoney,
 )
-from ledgerline.domain.exceptions import AccountFrozenError, InsufficientFundsError
+from ledgerline.domain.aggregates import Customer
+from ledgerline.domain.exceptions import (
+    AccountFrozenError,
+    CustomerNotVerifiedError,
+    InsufficientFundsError,
+)
 from ledgerline.domain.value_objects import Currency
 from ledgerline.infrastructure.repositories.account_repository import AccountRepository
+from ledgerline.infrastructure.repositories.customer_repository import CustomerRepository
 
 
 def test_open_account_appends_event(world):
@@ -60,6 +66,31 @@ def test_withdraw_from_frozen_account_raises(world):
 
     with pytest.raises(AccountFrozenError):
         bus.dispatch(WithdrawMoney(account_id=account_id, amount=Decimal("10"), destination="atm"))
+
+
+def test_open_account_requires_verified_customer(world):
+    repo = CustomerRepository(world.store)
+    customer_id = uuid.uuid4()
+    customer = Customer(customer_id)
+    customer.register(email="a@example.com", full_name="A")
+    repo.save(customer)
+
+    bus = world.command_bus()
+    with pytest.raises(CustomerNotVerifiedError):
+        bus.dispatch(
+            OpenAccount(owner_id=uuid.uuid4(), currency=Currency.INR, customer_id=customer_id)
+        )
+
+    # verify the customer, then opening succeeds
+    customer = repo.load(customer_id)
+    customer.submit_kyc_documents(["passport.pdf"])
+    customer.verify_kyc(verified_by="officer-1")
+    repo.save(customer)
+
+    account_id = bus.dispatch(
+        OpenAccount(owner_id=uuid.uuid4(), currency=Currency.INR, customer_id=customer_id)
+    )
+    assert account_id is not None
 
 
 def test_events_carry_monotonic_global_sequence(world):

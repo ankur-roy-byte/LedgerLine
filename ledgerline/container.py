@@ -82,6 +82,7 @@ class Container:
 
     def unit_of_work(self, session=None) -> UnitOfWork:
         from ledgerline.infrastructure.repositories.account_repository import AccountRepository
+        from ledgerline.infrastructure.repositories.customer_repository import CustomerRepository
         from ledgerline.infrastructure.repositories.transfer_saga_store import PostgresSagaStore
 
         session = self._session(session)
@@ -91,10 +92,12 @@ class Container:
             snapshot_every=self.app.config["SNAPSHOT_EVERY"],
             metadata_provider=self._metadata_provider,
         )
+        customers = CustomerRepository(store, metadata_provider=self._metadata_provider)
         return UnitOfWork(
             session=session,
             event_store=store,
             accounts=accounts,
+            customers=customers,
             message_bus=self.message_bus(),
             sagas=PostgresSagaStore(session),
         )

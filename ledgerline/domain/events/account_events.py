@@ -18,6 +18,9 @@ from ledgerline.domain.value_objects import Currency
 class AccountOpened(Event):
     owner_id: uuid.UUID
     currency: Currency
+    # Links the account to a KYC-verified Customer aggregate (optional for
+    # standalone accounts; required by the customer-scoped open endpoint).
+    customer_id: uuid.UUID | None = None
 
 
 @dataclass(frozen=True, kw_only=True)

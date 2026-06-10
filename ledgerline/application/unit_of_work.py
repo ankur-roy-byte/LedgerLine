@@ -21,6 +21,7 @@ from __future__ import annotations
 
 from typing import Any, Protocol
 
+from ledgerline.application.ports.customer_repository import ICustomerRepository
 from ledgerline.application.ports.event_store import IEventStore
 from ledgerline.application.ports.message_bus import IMessageBus
 from ledgerline.application.ports.repository import IAccountRepository
@@ -29,6 +30,7 @@ from ledgerline.application.ports.saga_store import ISagaStore
 
 class IUnitOfWork(Protocol):
     accounts: IAccountRepository
+    customers: ICustomerRepository
     events: IEventStore
     bus: IMessageBus
     sagas: ISagaStore
@@ -46,12 +48,14 @@ class UnitOfWork:
         session: Any,
         event_store: IEventStore,
         accounts: IAccountRepository,
+        customers: ICustomerRepository,
         message_bus: IMessageBus,
         sagas: ISagaStore,
     ) -> None:
         self._session = session
         self.events = event_store
         self.accounts = accounts
+        self.customers = customers
         self.bus = message_bus
         self.sagas = sagas
 

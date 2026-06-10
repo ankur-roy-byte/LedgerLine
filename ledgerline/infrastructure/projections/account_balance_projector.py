@@ -50,6 +50,7 @@ class AccountBalanceProjector:
                     AccountBalanceModel(
                         account_id=event.aggregate_id,
                         owner_id=event.owner_id,
+                        customer_id=event.customer_id,
                         currency=event.currency.value,
                         balance=Decimal("0"),
                         is_frozen=False,

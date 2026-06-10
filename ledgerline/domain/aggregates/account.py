@@ -47,6 +47,7 @@ class Account:
     def __init__(self, account_id: uuid.UUID) -> None:
         self.id: uuid.UUID = account_id
         self.owner_id: uuid.UUID | None = None
+        self.customer_id: uuid.UUID | None = None
         self.currency: Currency | None = None
         self.balance: Money | None = None
         self.is_frozen: bool = False
@@ -92,6 +93,7 @@ class Account:
         match event:
             case AccountOpened():
                 self.owner_id = event.owner_id
+                self.customer_id = event.customer_id
                 self.currency = event.currency
                 self.balance = Money.zero(event.currency)
                 self.is_frozen = False
@@ -114,12 +116,20 @@ class Account:
     # ------------------------------------------------------------------ #
     # Command methods: validate invariants, then record.
     # ------------------------------------------------------------------ #
-    def open(self, owner_id: uuid.UUID, currency: Currency | str) -> None:
+    def open(
+        self,
+        owner_id: uuid.UUID,
+        currency: Currency | str,
+        customer_id: uuid.UUID | None = None,
+    ) -> None:
         if self.is_open:
             raise AlreadyOpenedError(f"Account {self.id} is already open")
         self._record(
             AccountOpened(
-                aggregate_id=self.id, owner_id=owner_id, currency=Currency.parse(currency)
+                aggregate_id=self.id,
+                owner_id=owner_id,
+                currency=Currency.parse(currency),
+                customer_id=customer_id,
             )
         )
 

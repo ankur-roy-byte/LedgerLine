@@ -15,6 +15,9 @@ from ledgerline.domain.value_objects import Currency
 class OpenAccount:
     owner_id: uuid.UUID
     currency: Currency
+    customer_id: uuid.UUID | None = None
+    account_type: str = "SAVINGS"
+    nickname: str | None = None
 
 
 @dataclass(frozen=True, kw_only=True)

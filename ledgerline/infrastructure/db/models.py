@@ -179,6 +179,7 @@ class AccountBalanceModel(db.Model):
 
     account_id: Mapped[uuid.UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True)
     owner_id: Mapped[uuid.UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
+    customer_id: Mapped[uuid.UUID | None] = mapped_column(PGUUID(as_uuid=True), nullable=True)
     currency: Mapped[str] = mapped_column(String(3), nullable=False)
     balance: Mapped[Decimal] = mapped_column(Numeric(20, 4), nullable=False)
     is_frozen: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)

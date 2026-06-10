@@ -29,10 +29,13 @@ class World:
     sagas: InMemorySagaStore
 
     def unit_of_work(self) -> UnitOfWork:
+        from ledgerline.infrastructure.repositories.customer_repository import CustomerRepository
+
         return UnitOfWork(
             session=FakeSession(),
             event_store=self.store,
             accounts=AccountRepository(self.store, snapshot_every=0),
+            customers=CustomerRepository(self.store),
             message_bus=self.bus,
             sagas=self.sagas,
         )
