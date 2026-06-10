@@ -13,13 +13,14 @@ from __future__ import annotations
 import uuid
 
 import click
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 
 from ledgerline.domain.aggregates import Account
 from ledgerline.extensions import db
 from ledgerline.infrastructure.db.models import (
     AccountBalanceModel,
     EventModel,
+    OutboxModel,
     SuspiciousActivityModel,
     TransactionHistoryModel,
 )
@@ -97,3 +98,35 @@ def register_cli(app) -> None:
                 count += 1
         db.session.commit()
         click.echo(f"Wrote {count} snapshots.")
+
+    @app.cli.command("outbox:status")
+    def outbox_status() -> None:
+        """Show outbox lag: unpublished count and oldest pending age."""
+        from datetime import datetime, timezone
+
+        from sqlalchemy import func
+
+        unpublished = db.session.execute(
+            select(func.count()).select_from(OutboxModel).where(OutboxModel.published_at.is_(None))
+        ).scalar()
+        oldest = db.session.execute(
+            select(func.min(OutboxModel.created_at)).where(OutboxModel.published_at.is_(None))
+        ).scalar()
+        age = (datetime.now(timezone.utc) - oldest).total_seconds() if oldest else 0
+        click.echo(f"Unpublished: {unpublished}")
+        click.echo(f"Oldest pending: {age:.1f}s")
+
+    @app.cli.command("outbox:republish")
+    @click.option("--from-id", type=int, required=True, help="Re-publish outbox rows with id >= this")
+    @click.option("--yes-i-really-mean-it", is_flag=True, help="Required confirmation")
+    def outbox_republish(from_id: int, yes_i_really_mean_it: bool) -> None:
+        """DANGER: reset published_at to NULL so rows are re-delivered."""
+        if not yes_i_really_mean_it:
+            raise click.ClickException("Refusing without --yes-i-really-mean-it")
+        result = db.session.execute(
+            update(OutboxModel)
+            .where(OutboxModel.id >= from_id)
+            .values(published_at=None, attempts=0, last_error=None)
+        )
+        db.session.commit()
+        click.echo(f"Reset {result.rowcount} outbox rows for re-publication.")

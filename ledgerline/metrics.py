@@ -6,7 +6,7 @@ command handlers and projectors increment directly.
 """
 from __future__ import annotations
 
-from prometheus_client import Counter, Histogram
+from prometheus_client import Counter, Gauge, Histogram
 from prometheus_flask_exporter import PrometheusMetrics
 
 # Domain counters — incremented from application/infrastructure code.
@@ -24,6 +24,17 @@ concurrency_conflicts_total = Counter(
 )
 saga_transitions_total = Counter(
     "ledgerline_saga_transitions_total", "Transfer saga state transitions", ["to_state"]
+)
+
+# Outbox health (updated by the publisher worker once per polling cycle).
+outbox_unpublished_count = Gauge(
+    "ledgerline_outbox_unpublished_count", "Outbox rows awaiting publication"
+)
+outbox_oldest_unpublished_seconds = Gauge(
+    "ledgerline_outbox_oldest_unpublished_seconds", "Age of the oldest unpublished outbox row"
+)
+outbox_publish_attempts_total = Counter(
+    "ledgerline_outbox_publish_attempts_total", "Outbox publish attempts", ["outcome"]
 )
 
 

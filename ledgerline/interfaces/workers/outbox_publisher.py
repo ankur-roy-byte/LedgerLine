@@ -16,6 +16,11 @@ from ledgerline import create_app
 from ledgerline.extensions import db
 from ledgerline.infrastructure.outbox.publisher import OutboxPublisher
 from ledgerline.logging import get_logger
+from ledgerline.metrics import (
+    outbox_oldest_unpublished_seconds,
+    outbox_publish_attempts_total,
+    outbox_unpublished_count,
+)
 
 log = get_logger("worker.outbox")
 _running = True
@@ -41,12 +46,17 @@ def main() -> None:
         )
         log.info("outbox_publisher_started", batch_size=batch, poll_ms=poll_ms)
         while _running:
+            count = 0
             try:
                 count = publisher.drain_once()
+                if count:
+                    outbox_publish_attempts_total.labels(outcome="success").inc(count)
+                outbox_unpublished_count.set(publisher.unpublished_count())
+                outbox_oldest_unpublished_seconds.set(publisher.oldest_unpublished_age_seconds())
             except Exception:
                 db.session.rollback()
+                outbox_publish_attempts_total.labels(outcome="error").inc()
                 log.error("outbox_drain_error", exc_info=True)
-                count = 0
             finally:
                 db.session.remove()
             if count == 0:

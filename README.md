@@ -144,7 +144,29 @@ endpoints accept an `Idempotency-Key` header.
 flask events:replay <account_id>        # reconstruct & print an aggregate
 flask projections:rebuild account_balances | transaction_history | suspicious_activity
 flask snapshots:create                  # snapshot Account aggregates (read speed)
+flask outbox:status                     # outbox lag (unpublished count + oldest age)
+flask outbox:republish --from-id N --yes-i-really-mean-it   # re-deliver from id N
 ```
+
+## Operational runbook
+
+### What to do if outbox lag spikes
+
+The outbox publisher drains `events` → Redis Streams. If `flask outbox:status`
+(or the `ledgerline_outbox_unpublished_count` / `..._oldest_unpublished_seconds`
+gauges) shows a growing backlog:
+
+1. **Check the publisher is alive** — `docker compose ps outbox-publisher`,
+   look at its logs. Restart it if it died; it resumes safely (SKIP LOCKED).
+2. **Check Redis** — if Redis is down, rows accumulate with `attempts > 0` and a
+   `last_error`. Restore Redis; the backlog drains automatically.
+3. **Scale out** — run more `outbox-publisher` replicas; `SKIP LOCKED` lets them
+   share the backlog without double-publishing.
+4. **Stuck rows** — inspect rows with high `attempts`. If a poison message is
+   blocking nothing (each row is independent), it just retries; fix the cause.
+5. **Re-deliver after an incident** — if a consumer group lost data, reset
+   delivery with `flask outbox:republish --from-id <id> --yes-i-really-mean-it`.
+   Consumers are idempotent on `event_id`, so re-delivery is safe.
 
 ---
 
