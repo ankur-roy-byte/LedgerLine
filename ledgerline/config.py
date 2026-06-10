@@ -62,6 +62,10 @@ class Config:
     # --- FX ---
     FX_RATES_PATH = os.getenv("FX_RATES_PATH", "fx_rates.yaml")
 
+    # --- Cards ---
+    CARD_HOLD_DAYS = int(os.getenv("CARD_HOLD_DAYS", "7"))
+    CARD_MAX_SETTLE_OVER_PCT = os.getenv("CARD_MAX_SETTLE_OVER_PCT", "0.25")
+
     # --- LLM extension ---
     LLM_PROVIDER = os.getenv("LLM_PROVIDER", "anthropic")
     ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")

@@ -294,6 +294,36 @@ class Account:
             raise AuthorizationNotFoundError(f"No open hold for authorization {auth_id}")
         self._record(FundsReleased(aggregate_id=self.id, auth_id=auth_id, reason=reason))
 
+    def settle_hold(self, auth_id: uuid.UUID, settled_amount: Decimal | str | int) -> None:
+        """Convert a hold into an actual withdrawal of ``settled_amount``.
+
+        The settled amount may differ from the original hold (e.g. a restaurant
+        tip). We release the hold first, then withdraw — so the withdrawal is
+        validated against the real balance.
+        """
+        self._require_open()
+        if str(auth_id) not in self._holds:
+            raise AuthorizationNotFoundError(f"No open hold for authorization {auth_id}")
+        money = self._positive(settled_amount)
+        self._record(FundsReleased(aggregate_id=self.id, auth_id=auth_id, reason="settled"))
+        if self._bal() < money:
+            raise InsufficientFundsError(f"Balance {self._bal()} < settlement {money}")
+        self._record(
+            MoneyWithdrawn(
+                aggregate_id=self.id,
+                amount=money.amount,
+                currency=self._ccy(),
+                destination=f"card-settle:{auth_id}",
+            )
+        )
+
+    def release_expired_hold(self, auth_id: uuid.UUID) -> None:
+        """Idempotent release for hold expiry — a no-op if already gone."""
+        self._require_open()
+        if str(auth_id) not in self._holds:
+            return
+        self._record(FundsReleased(aggregate_id=self.id, auth_id=auth_id, reason="expired"))
+
     @property
     def available(self) -> Money:
         """Balance minus held funds — what a new authorization can draw on."""

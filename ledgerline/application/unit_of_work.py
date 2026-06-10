@@ -21,6 +21,8 @@ from __future__ import annotations
 
 from typing import Any, Protocol
 
+from ledgerline.application.ports.authorization_store import IAuthorizationStore
+from ledgerline.application.ports.card_repository import ICardRepository
 from ledgerline.application.ports.customer_repository import ICustomerRepository
 from ledgerline.application.ports.event_store import IEventStore
 from ledgerline.application.ports.message_bus import IMessageBus
@@ -31,9 +33,11 @@ from ledgerline.application.ports.saga_store import ISagaStore
 class IUnitOfWork(Protocol):
     accounts: IAccountRepository
     customers: ICustomerRepository
+    cards: ICardRepository
     events: IEventStore
     bus: IMessageBus
     sagas: ISagaStore
+    authorizations: IAuthorizationStore
 
     def __enter__(self) -> "IUnitOfWork": ...
     def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None: ...
@@ -49,15 +53,19 @@ class UnitOfWork:
         event_store: IEventStore,
         accounts: IAccountRepository,
         customers: ICustomerRepository,
+        cards: ICardRepository,
         message_bus: IMessageBus,
         sagas: ISagaStore,
+        authorizations: IAuthorizationStore,
     ) -> None:
         self._session = session
         self.events = event_store
         self.accounts = accounts
         self.customers = customers
+        self.cards = cards
         self.bus = message_bus
         self.sagas = sagas
+        self.authorizations = authorizations
 
     def __enter__(self) -> "UnitOfWork":
         return self

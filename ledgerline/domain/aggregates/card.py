@@ -22,6 +22,8 @@ from ledgerline.domain.events.card_events import (
     AuthorizationApproved,
     AuthorizationDeclined,
     AuthorizationRequested,
+    AuthorizationSettled,
+    AuthorizationVoided,
     CardActivated,
     CardCancelled,
     CardIssued,
@@ -72,7 +74,13 @@ class Card:
                 self.status = CARD_ACTIVE
             case CardCancelled():
                 self.status = CARD_CANCELLED
-            case AuthorizationRequested() | AuthorizationApproved() | AuthorizationDeclined():
+            case (
+                AuthorizationRequested()
+                | AuthorizationApproved()
+                | AuthorizationDeclined()
+                | AuthorizationSettled()
+                | AuthorizationVoided()
+            ):
                 pass  # authorization outcome is tracked on the account/projection
             case _:
                 raise DomainError(f"Card cannot apply {type(event).__name__}")
@@ -137,6 +145,16 @@ class Card:
                 aggregate_id=self.id, card_id=self.id, auth_id=auth_id, reason=reason
             )
         )
+
+    def settle_authorization(self, auth_id: uuid.UUID, settled_amount: Decimal) -> None:
+        self._record(
+            AuthorizationSettled(
+                aggregate_id=self.id, card_id=self.id, auth_id=auth_id, settled_amount=settled_amount
+            )
+        )
+
+    def void_authorization(self, auth_id: uuid.UUID) -> None:
+        self._record(AuthorizationVoided(aggregate_id=self.id, card_id=self.id, auth_id=auth_id))
 
     # --- repository protocol ---
     def pull_changes(self) -> list[Event]:

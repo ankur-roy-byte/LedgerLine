@@ -10,6 +10,7 @@ Per-request services are built fresh against Flask-SQLAlchemy's scoped
 """
 from __future__ import annotations
 
+from decimal import Decimal
 from typing import Any
 
 from ledgerline.application.command_bus import CommandBus
@@ -82,6 +83,10 @@ class Container:
 
     def unit_of_work(self, session=None) -> UnitOfWork:
         from ledgerline.infrastructure.repositories.account_repository import AccountRepository
+        from ledgerline.infrastructure.repositories.authorization_store import (
+            PostgresAuthorizationStore,
+        )
+        from ledgerline.infrastructure.repositories.card_repository import CardRepository
         from ledgerline.infrastructure.repositories.customer_repository import CustomerRepository
         from ledgerline.infrastructure.repositories.transfer_saga_store import PostgresSagaStore
 
@@ -93,13 +98,16 @@ class Container:
             metadata_provider=self._metadata_provider,
         )
         customers = CustomerRepository(store, metadata_provider=self._metadata_provider)
+        cards = CardRepository(store, metadata_provider=self._metadata_provider)
         return UnitOfWork(
             session=session,
             event_store=store,
             accounts=accounts,
             customers=customers,
+            cards=cards,
             message_bus=self.message_bus(),
             sagas=PostgresSagaStore(session),
+            authorizations=PostgresAuthorizationStore(session),
         )
 
     def command_bus(self, session=None) -> CommandBus:
@@ -150,6 +158,47 @@ class Container:
         bus.register(VerifyKyc, VerifyKycHandler())
         bus.register(RejectKyc, RejectKycHandler())
         bus.register(RequestKycResubmission, RequestKycResubmissionHandler())
+
+        # --- cards ---
+        from ledgerline.application.command_handlers.card_authorization import (
+            ReleaseExpiredHoldHandler,
+            RequestAuthorizationHandler,
+            SettleAuthorizationHandler,
+            VoidAuthorizationHandler,
+        )
+        from ledgerline.application.command_handlers.card_lifecycle import (
+            ActivateCardHandler,
+            CancelCardHandler,
+            IssueCardHandler,
+            LockCardHandler,
+            UnlockCardHandler,
+        )
+        from ledgerline.application.sagas.auth_settle_saga import AuthSettleSaga
+        from ledgerline.domain.commands.card_commands import (
+            ActivateCard,
+            CancelCard,
+            IssueCard,
+            LockCard,
+            ReleaseExpiredHold,
+            RequestAuthorization,
+            SettleAuthorization,
+            UnlockCard,
+            VoidAuthorization,
+        )
+
+        auth_saga = AuthSettleSaga(
+            hold_days=self.app.config["CARD_HOLD_DAYS"],
+            max_settle_over_pct=Decimal(str(self.app.config["CARD_MAX_SETTLE_OVER_PCT"])),
+        )
+        bus.register(IssueCard, IssueCardHandler())
+        bus.register(ActivateCard, ActivateCardHandler())
+        bus.register(LockCard, LockCardHandler())
+        bus.register(UnlockCard, UnlockCardHandler())
+        bus.register(CancelCard, CancelCardHandler())
+        bus.register(RequestAuthorization, RequestAuthorizationHandler(auth_saga))
+        bus.register(SettleAuthorization, SettleAuthorizationHandler(auth_saga))
+        bus.register(VoidAuthorization, VoidAuthorizationHandler(auth_saga))
+        bus.register(ReleaseExpiredHold, ReleaseExpiredHoldHandler(auth_saga))
         return bus
 
     def query_bus(self, session=None) -> QueryBus:

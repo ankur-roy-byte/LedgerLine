@@ -136,6 +136,20 @@ class InMemorySagaStore:
         self._states[state.transfer_id] = state
 
 
+class InMemoryAuthorizationStore:
+    def __init__(self) -> None:
+        self._records: dict = {}
+
+    def get(self, auth_id):
+        return self._records.get(auth_id)
+
+    def create(self, record) -> None:
+        self._records[record.auth_id] = record
+
+    def update(self, record) -> None:
+        self._records[record.auth_id] = record
+
+
 class InMemoryIdempotencyStore:
     def __init__(self) -> None:
         self._data: dict[str, StoredResponse | None] = {}
