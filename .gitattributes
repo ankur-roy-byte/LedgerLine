@@ -1,0 +1,15 @@
+# Normalize line endings — keep LF in the repo regardless of OS.
+* text=auto eol=lf
+
+*.py    text diff=python
+*.md    text
+*.yml   text
+*.yaml  text
+*.toml  text
+*.sql   text
+Makefile text
+
+# Binaries (none today, but be explicit)
+*.png binary
+*.jpg binary
+*.pdf binary
