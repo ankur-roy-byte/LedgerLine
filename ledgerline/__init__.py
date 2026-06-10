@@ -43,6 +43,12 @@ def create_app(config_class: "type[Config] | None" = None) -> "Flask":
 
     configure_logging(json_logs=not app.debug, level="DEBUG" if app.debug else "INFO")
 
+    # Fail fast in production rather than booting with default secrets.
+    if not app.debug and not app.testing:
+        from ledgerline.config import validate_production
+
+        validate_production(app.config)
+
     # --- extensions ---
     db.init_app(app)
     migrate.init_app(app, db)
@@ -120,9 +126,16 @@ def _register_request_lifecycle(app: "Flask") -> None:
         cid = getattr(g, "correlation_id", None)
         if cid:
             response.headers["X-Correlation-ID"] = cid
+        # Defensive HTTP security headers on every response.
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "no-referrer")
+        response.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
+        response.headers.setdefault("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+        if request.is_secure:
+            response.headers.setdefault(
+                "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
+            )
         return response
 
     @app.teardown_request
@@ -156,6 +169,31 @@ def _register_core_routes(app: "Flask") -> None:
         # Liveness only — deliberately does not touch DB/Redis so it stays fast
         # and does not flap when a dependency is briefly unavailable.
         return jsonify(status="ok", service="ledgerline")
+
+    @app.get("/health/ready")
+    def ready():
+        # Readiness — checks the dependencies the app needs to serve traffic.
+        from sqlalchemy import text
+
+        from ledgerline.extensions import db
+
+        checks: dict[str, str] = {}
+        healthy = True
+        try:
+            db.session.execute(text("SELECT 1"))
+            checks["database"] = "ok"
+        except Exception:
+            checks["database"] = "error"
+            healthy = False
+        try:
+            current_app.extensions["container"].redis.ping()
+            checks["redis"] = "ok"
+        except Exception:
+            checks["redis"] = "error"
+            healthy = False
+        return jsonify(status="ready" if healthy else "degraded", checks=checks), (
+            200 if healthy else 503
+        )
 
     @app.get("/debug/context")
     def debug_context():

@@ -33,6 +33,10 @@ class Config:
     # --- JWT ---
     JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "change-me-too")
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(hours=1)
+    # Only accept tokens from the Authorization header — no cookies/query strings,
+    # which sidesteps CSRF on the token itself.
+    JWT_TOKEN_LOCATION = ["headers"]
+    JWT_HEADER_TYPE = "Bearer"
 
     # --- Redis / message bus ---
     REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
@@ -100,3 +104,15 @@ def resolve_config(name: str | None = None) -> type[Config]:
     """Map FLASK_ENV → config class. Defaults to development."""
     env = (name or os.getenv("FLASK_ENV", "development")).lower()
     return _BY_NAME.get(env, DevelopmentConfig)
+
+
+WEAK_SECRETS = {"change-me", "change-me-too", ""}
+
+
+def validate_production(config) -> None:
+    """Fail fast at boot if a production deployment still uses default secrets."""
+    weak = [key for key in ("SECRET_KEY", "JWT_SECRET_KEY") if config.get(key) in WEAK_SECRETS]
+    if weak:
+        raise RuntimeError(
+            "Refusing to start: default/empty secrets in production: " + ", ".join(weak)
+        )
