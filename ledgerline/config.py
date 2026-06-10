@@ -1,0 +1,102 @@
+"""Configuration classes.
+
+``create_app(config_class=...)`` accepts an override so tests can inject
+``TestConfig`` without touching the environment. This is half the reason the
+application-factory pattern exists: configuration is a constructor argument,
+not a global import side effect.
+"""
+from __future__ import annotations
+
+import os
+from datetime import timedelta
+
+
+def _bool(name: str, default: bool = False) -> bool:
+    return os.getenv(name, str(default)).lower() in {"1", "true", "yes", "on"}
+
+
+class Config:
+    """Base config. Reads from the environment (12-factor)."""
+
+    SECRET_KEY = os.getenv("SECRET_KEY", "change-me")
+
+    # --- SQLAlchemy ---
+    SQLALCHEMY_DATABASE_URI = os.getenv(
+        "DATABASE_URL", "postgresql+psycopg://ledger:ledger@localhost:5432/ledger"
+    )
+    SQLALCHEMY_TRACK_MODIFICATIONS = False
+    SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True, "pool_size": 10, "max_overflow": 20}
+
+    # Least-privilege connection for the LLM SQL tool (Phase 8).
+    DATABASE_URL_READONLY = os.getenv("DATABASE_URL_READONLY", SQLALCHEMY_DATABASE_URI)
+
+    # --- JWT ---
+    JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "change-me-too")
+    JWT_ACCESS_TOKEN_EXPIRES = timedelta(hours=1)
+
+    # --- Redis / message bus ---
+    REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
+    EVENT_STREAM = os.getenv("EVENT_STREAM", "events_stream")
+    PROJECTION_GROUP = os.getenv("PROJECTION_GROUP", "ledgerline-projections")
+    SAGA_GROUP = os.getenv("SAGA_GROUP", "ledgerline-sagas")
+
+    # --- Event sourcing knobs ---
+    SNAPSHOT_EVERY = int(os.getenv("SNAPSHOT_EVERY", "100"))
+    IDEMPOTENCY_TTL_HOURS = int(os.getenv("IDEMPOTENCY_TTL_HOURS", "24"))
+
+    # --- Domain policy thresholds (passed into the pure domain at the edge) ---
+    LARGE_WITHDRAWAL_THRESHOLD = os.getenv("LARGE_WITHDRAWAL_THRESHOLD", "50000")
+    RAPID_TRANSFER_WINDOW_SECONDS = int(os.getenv("RAPID_TRANSFER_WINDOW_SECONDS", "60"))
+    RAPID_TRANSFER_COUNT = int(os.getenv("RAPID_TRANSFER_COUNT", "5"))
+
+    # --- LLM extension ---
+    LLM_PROVIDER = os.getenv("LLM_PROVIDER", "anthropic")
+    ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
+    ANTHROPIC_MODEL = os.getenv("ANTHROPIC_MODEL", "claude-opus-4-8")
+    AI_MAX_ITERATIONS = int(os.getenv("AI_MAX_ITERATIONS", "4"))
+    AI_SQL_ROW_LIMIT = int(os.getenv("AI_SQL_ROW_LIMIT", "200"))
+    AI_SQL_TIMEOUT_MS = int(os.getenv("AI_SQL_TIMEOUT_MS", "2000"))
+
+    # --- Misc ---
+    RATELIMIT_STORAGE_URI = REDIS_URL
+    CORS_ORIGINS = os.getenv("CORS_ORIGINS", "*")
+    JSON_SORT_KEYS = False
+    TESTING = False
+    DEBUG = False
+
+
+class DevelopmentConfig(Config):
+    DEBUG = True
+
+
+class TestConfig(Config):
+    TESTING = True
+    DEBUG = True
+    # Integration tests override DATABASE_URL via testcontainers; the default
+    # here keeps unit/app tests honest about needing an explicit URL.
+    SQLALCHEMY_DATABASE_URI = os.getenv("TEST_DATABASE_URL", Config.SQLALCHEMY_DATABASE_URI)
+    JWT_ACCESS_TOKEN_EXPIRES = timedelta(minutes=5)
+    RATELIMIT_ENABLED = False
+
+
+class ProductionConfig(Config):
+    DEBUG = False
+
+    @classmethod
+    def validate(cls) -> None:
+        weak = {"change-me", "change-me-too", ""}
+        if cls.SECRET_KEY in weak or cls.JWT_SECRET_KEY in weak:
+            raise RuntimeError("Refusing to boot production with default secrets")
+
+
+_BY_NAME = {
+    "development": DevelopmentConfig,
+    "testing": TestConfig,
+    "production": ProductionConfig,
+}
+
+
+def resolve_config(name: str | None = None) -> type[Config]:
+    """Map FLASK_ENV → config class. Defaults to development."""
+    env = (name or os.getenv("FLASK_ENV", "development")).lower()
+    return _BY_NAME.get(env, DevelopmentConfig)
