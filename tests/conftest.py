@@ -57,13 +57,23 @@ class World:
             WithdrawMoney,
         )
 
+        from ledgerline.infrastructure.fx.static_fx_provider import StaticFxProvider
+
+        fx = StaticFxProvider(
+            {
+                "USD": {"INR": "83.0"},
+                "INR": {"USD": "0.012"},
+                "EUR": {"INR": "90.0"},
+                "GBP": {"INR": "105.0"},
+            }
+        )
         bus = CommandBus(self.unit_of_work)
         bus.register(OpenAccount, OpenAccountHandler())
         bus.register(DepositMoney, DepositMoneyHandler())
         bus.register(WithdrawMoney, WithdrawMoneyHandler())
         bus.register(FreezeAccount, FreezeAccountHandler())
         bus.register(UnfreezeAccount, UnfreezeAccountHandler())
-        bus.register(InitiateTransfer, InitiateTransferHandler())
+        bus.register(InitiateTransfer, InitiateTransferHandler(fx))
         return bus
 
 

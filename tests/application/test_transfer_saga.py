@@ -94,6 +94,22 @@ def test_initiate_transfer_insufficient_funds_rejected(world):
     assert not world.bus.events_of_type("TransferDebited")
 
 
+def test_cross_currency_transfer_converts_at_locked_rate(world):
+    bus = world.command_bus()
+    a = bus.dispatch(OpenAccount(owner_id=uuid.uuid4(), currency=Currency.USD))
+    b = bus.dispatch(OpenAccount(owner_id=uuid.uuid4(), currency=Currency.INR))
+    bus.dispatch(DepositMoney(account_id=a, amount=Decimal("100"), source="x"))
+
+    bus.dispatch(InitiateTransfer(from_account_id=a, to_account_id=b, amount=Decimal("100")))
+    repo = AccountRepository(world.store)
+    assert repo.load(a).balance.amount == Decimal("0.0000")  # 100 USD debited
+
+    _run_saga(world)
+
+    # 100 USD * 83.0 (rate locked at initiation) = 8300 INR
+    assert repo.load(b).balance.amount == Decimal("8300.0000")
+
+
 def test_saga_is_idempotent_on_redelivery(world):
     bus, a, b = _two_accounts(world)
     bus.dispatch(InitiateTransfer(from_account_id=a, to_account_id=b, amount=Decimal("500")))

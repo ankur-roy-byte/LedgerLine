@@ -25,8 +25,22 @@ class TransferInitiated(Event):
     transfer_id: uuid.UUID
     from_account_id: uuid.UUID
     to_account_id: uuid.UUID
-    amount: Decimal
-    currency: Currency
+    amount: Decimal  # in the source account's currency
+    currency: Currency  # source currency
+    # FX is locked here, at initiation, and is immutable thereafter.
+    target_currency: Currency | None = None
+    fx_rate: Decimal = Decimal("1")
+
+
+@dataclass(frozen=True, kw_only=True)
+class TransferConverted(Event):
+    # aggregate_id == transfer_id — records the locked-rate conversion for audit.
+    transfer_id: uuid.UUID
+    source_amount: Decimal
+    target_amount: Decimal
+    fx_rate: Decimal
+    source_currency: Currency
+    target_currency: Currency
 
 
 @dataclass(frozen=True, kw_only=True)

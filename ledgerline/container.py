@@ -125,7 +125,7 @@ class Container:
         bus.register(WithdrawMoney, WithdrawMoneyHandler())
         bus.register(FreezeAccount, FreezeAccountHandler())
         bus.register(UnfreezeAccount, UnfreezeAccountHandler())
-        bus.register(InitiateTransfer, InitiateTransferHandler())
+        bus.register(InitiateTransfer, InitiateTransferHandler(self.fx_provider()))
         return bus
 
     def query_bus(self, session=None) -> QueryBus:
