@@ -39,6 +39,15 @@ def test_money_addition_and_subtraction():
     assert a.subtract(b).amount == Decimal("70.0000")
 
 
+def test_money_operators():
+    a = Money.of("100", "INR")
+    b = Money.of("30", "INR")
+    assert (a + b).amount == Decimal("130.0000")
+    assert (a - b).amount == Decimal("70.0000")
+    assert (a * Decimal("1.5")).amount == Decimal("150.0000")
+    assert a.scale("0.5").amount == Decimal("50.0000")
+
+
 def test_money_blocks_currency_mixing():
     with pytest.raises(CurrencyMismatchError):
         Money.of("100", "INR").add(Money.of("100", "USD"))

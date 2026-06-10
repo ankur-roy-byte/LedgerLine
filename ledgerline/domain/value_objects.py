@@ -95,6 +95,20 @@ class Money:
         # (InsufficientFunds) must guard before calling.
         return Money(self.amount - other.amount, self.currency)
 
+    def scale(self, factor: Decimal | int | str) -> Money:
+        """Multiply by a scalar (e.g. an FX rate), keeping the same currency."""
+        return Money(self.amount * Decimal(str(factor)), self.currency)
+
+    # Operator sugar over the guarded methods above.
+    def __add__(self, other: Money) -> Money:
+        return self.add(other)
+
+    def __sub__(self, other: Money) -> Money:
+        return self.subtract(other)
+
+    def __mul__(self, factor: Decimal | int) -> Money:
+        return self.scale(factor)
+
     # --- predicates ---
     def is_zero(self) -> bool:
         return self.amount == 0
