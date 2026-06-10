@@ -1,0 +1,35 @@
+# Production overrides:  docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+# Builds nothing here (use a registry image), drops dev port exposure, and adds
+# restart policies + resource limits.
+name: ledgerline
+
+services:
+  api:
+    image: ${LEDGERLINE_IMAGE:-ledgerline-api:latest}
+    build: !reset null
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+
+  worker-projections:
+    image: ${LEDGERLINE_WORKER_IMAGE:-ledgerline-worker:latest}
+    build: !reset null
+    restart: unless-stopped
+
+  worker-saga:
+    image: ${LEDGERLINE_WORKER_IMAGE:-ledgerline-worker:latest}
+    build: !reset null
+    restart: unless-stopped
+
+  db:
+    restart: unless-stopped
+    ports: !reset []          # do not expose Postgres publicly in prod
+
+  redis:
+    restart: unless-stopped
+    ports: !reset []          # do not expose Redis publicly in prod
