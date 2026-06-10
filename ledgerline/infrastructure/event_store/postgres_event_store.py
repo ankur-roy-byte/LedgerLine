@@ -8,9 +8,15 @@ Append uses optimistic concurrency two ways, belt-and-braces:
    ``INSERT`` survives and the loser gets an ``IntegrityError`` which we surface
    as ``ConcurrencyError``.
 
-The store does NOT commit; the unit of work owns the transaction. Appended
-events are buffered in ``_pending`` so the UoW can publish them to the message
-bus *after* a successful commit.
+The store does NOT commit; the unit of work owns the transaction.
+
+Transactional outbox
+--------------------
+Each appended event also writes a row to the ``outbox`` table *in the same
+transaction*. That makes "the event happened" and "we intend to publish it"
+atomically durable — no dual-write between Postgres and Redis on the request
+path. A separate outbox publisher worker drains unpublished rows into Redis
+Streams (at-least-once; consumers are idempotent on ``event_id``).
 """
 from __future__ import annotations
 
@@ -29,7 +35,7 @@ from ledgerline.application.ports.event_store import (
 )
 from ledgerline.domain.events import Event
 from ledgerline.domain.exceptions import ConcurrencyError
-from ledgerline.infrastructure.db.models import EventModel, SnapshotModel
+from ledgerline.infrastructure.db.models import EventModel, OutboxModel, SnapshotModel
 from ledgerline.infrastructure.event_store.serializer import (
     deserialize_event,
     serialize_payload,
@@ -72,16 +78,28 @@ class PostgresEventStore:
         version = expected_version
         for ev in events:
             version += 1
+            payload = serialize_payload(ev)
+            metadata_json = self._metadata_json(ev, meta)
             row = EventModel(
                 event_id=ev.event_id,
                 aggregate_type=aggregate_type,
                 aggregate_id=aggregate_id,
                 aggregate_version=version,
                 event_type=ev.event_type,
-                payload=serialize_payload(ev),
-                metadata_=self._metadata_json(ev, meta),
+                payload=payload,
+                metadata_=metadata_json,
             )
             self._session.add(row)
+            # Outbox row in the SAME transaction — atomic with the event.
+            self._session.add(
+                OutboxModel(
+                    event_id=ev.event_id,
+                    aggregate_id=aggregate_id,
+                    event_type=ev.event_type,
+                    payload=payload,
+                    metadata_=metadata_json,
+                )
+            )
             rows.append((row, ev, version))
 
         try:

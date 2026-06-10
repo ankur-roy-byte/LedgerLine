@@ -68,3 +68,38 @@ def test_snapshot_save_and_load(session):
 
     snap = store.load_snapshot(acc)
     assert snap is not None and snap.aggregate_version == 7
+
+
+def test_append_writes_matching_unpublished_outbox_row(session):
+    from sqlalchemy import select
+
+    from ledgerline.infrastructure.db.models import EventModel, OutboxModel
+
+    store = _store(session)
+    acc = uuid.uuid4()
+    store.append(
+        "Account", acc, 0, [AccountOpened(aggregate_id=acc, owner_id=uuid.uuid4(), currency=Currency.INR)]
+    )
+    session.commit()
+
+    events = session.execute(select(EventModel).where(EventModel.aggregate_id == acc)).scalars().all()
+    outbox = session.execute(select(OutboxModel).where(OutboxModel.aggregate_id == acc)).scalars().all()
+    assert len(events) == 1 and len(outbox) == 1
+    assert outbox[0].event_id == events[0].event_id
+    assert outbox[0].published_at is None
+
+
+def test_rollback_leaves_neither_event_nor_outbox(session):
+    from sqlalchemy import select
+
+    from ledgerline.infrastructure.db.models import EventModel, OutboxModel
+
+    store = _store(session)
+    acc = uuid.uuid4()
+    store.append(
+        "Account", acc, 0, [AccountOpened(aggregate_id=acc, owner_id=uuid.uuid4(), currency=Currency.INR)]
+    )
+    session.rollback()
+
+    assert session.execute(select(EventModel).where(EventModel.aggregate_id == acc)).first() is None
+    assert session.execute(select(OutboxModel).where(OutboxModel.aggregate_id == acc)).first() is None

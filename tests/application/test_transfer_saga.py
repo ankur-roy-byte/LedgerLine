@@ -38,7 +38,9 @@ def _two_accounts(world, *, fund_a="1000"):
 
 
 def _debited_event(world):
-    return world.bus.events_of_type("TransferDebited")[0].event
+    return next(
+        se.event for se in world.store.read_all() if se.event_type == "TransferDebited"
+    )
 
 
 def _run_saga(world):

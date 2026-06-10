@@ -21,14 +21,12 @@ from ledgerline.domain.value_objects import Currency
 from ledgerline.infrastructure.repositories.account_repository import AccountRepository
 
 
-def test_open_account_emits_and_publishes_event(world):
+def test_open_account_appends_event(world):
     bus = world.command_bus()
     account_id = bus.dispatch(OpenAccount(owner_id=uuid.uuid4(), currency=Currency.INR))
 
     stream = world.store.load_stream(account_id)
     assert [se.event_type for se in stream] == ["AccountOpened"]
-    # event was published to the message bus after commit
-    assert world.bus.events_of_type("AccountOpened")
 
 
 def test_deposit_and_withdraw_change_balance(world):
@@ -64,9 +62,10 @@ def test_withdraw_from_frozen_account_raises(world):
         bus.dispatch(WithdrawMoney(account_id=account_id, amount=Decimal("10"), destination="atm"))
 
 
-def test_events_carry_global_sequence_in_publish_order(world):
+def test_events_carry_monotonic_global_sequence(world):
     bus = world.command_bus()
     account_id = bus.dispatch(OpenAccount(owner_id=uuid.uuid4(), currency=Currency.USD))
     bus.dispatch(DepositMoney(account_id=account_id, amount=Decimal("5"), source="x"))
-    seqs = [e.global_seq for e in world.bus.published]
+    seqs = [se.global_seq for se in world.store.read_all()]
     assert seqs == sorted(seqs)  # monotonic, total order preserved
+    assert len(seqs) == 2

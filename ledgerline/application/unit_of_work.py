@@ -1,17 +1,17 @@
 """Unit of Work.
 
-The UoW owns the transaction boundary and the "collect changes, commit, then
-publish" sequence that keeps the event store and the message bus consistent:
+The UoW owns the transaction boundary:
 
     with uow:
         acc = uow.accounts.load(id)
         acc.deposit(...)
-        uow.accounts.save(acc)     # appends events (no commit yet)
-        uow.commit()               # commit DB, THEN publish to the bus
+        uow.accounts.save(acc)     # appends events + outbox rows (no commit yet)
+        uow.commit()               # one atomic commit: events AND outbox
 
-Publishing happens *after* commit so we never announce an event that was rolled
-back. (The remaining gap — crash between commit and publish — is closed by the
-transactional outbox listed as a stretch goal; see the README.)
+Publishing is **not** done here. Each appended event also writes an ``outbox``
+row in the same transaction (see the event store), and a dedicated outbox
+publisher worker drains those into Redis Streams. This closes the dual-write gap
+that a "commit then publish to Redis" sequence would leave open on a crash.
 
 To keep the application layer free of SQLAlchemy, the UoW treats ``session`` as
 an opaque object exposing ``commit``/``rollback``. Concrete wiring lives in the
@@ -64,12 +64,11 @@ class UnitOfWork:
             self.rollback()
 
     def commit(self) -> None:
+        # Events and their outbox rows are committed atomically. Publishing to
+        # the bus is the outbox publisher's job, not ours.
         self._session.commit()
-        pending = self.events.pop_pending()
-        if pending:
-            self.bus.publish_many(pending)
+        self.events.pop_pending()  # drain the buffer; nothing to publish here
 
     def rollback(self) -> None:
         self._session.rollback()
-        # Discard any buffered-but-unpublished events; they were rolled back.
         self.events.pop_pending()
