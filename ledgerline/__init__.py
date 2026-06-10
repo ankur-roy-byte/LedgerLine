@@ -147,11 +147,20 @@ def _register_blueprints(app: "Flask") -> None:
     from ledgerline.interfaces.http.blueprints.accounts_bp import accounts_bp
     from ledgerline.interfaces.http.blueprints.ai_bp import ai_bp
     from ledgerline.interfaces.http.blueprints.auth_bp import auth_bp
+    from ledgerline.interfaces.http.blueprints.customers_bp import customers_bp
     from ledgerline.interfaces.http.blueprints.queries_bp import queries_bp
     from ledgerline.interfaces.http.blueprints.transactions_bp import transactions_bp
     from ledgerline.interfaces.http.blueprints.transfers_bp import transfers_bp
 
-    for bp in (auth_bp, accounts_bp, transactions_bp, transfers_bp, queries_bp, ai_bp):
+    for bp in (
+        auth_bp,
+        accounts_bp,
+        customers_bp,
+        transactions_bp,
+        transfers_bp,
+        queries_bp,
+        ai_bp,
+    ):
         app.register_blueprint(bp)
 
 

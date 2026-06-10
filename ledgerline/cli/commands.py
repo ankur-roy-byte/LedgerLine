@@ -19,6 +19,7 @@ from ledgerline.domain.aggregates import Account
 from ledgerline.extensions import db
 from ledgerline.infrastructure.db.models import (
     AccountBalanceModel,
+    CustomerAccountModel,
     EventModel,
     OutboxModel,
     SuspiciousActivityModel,
@@ -31,6 +32,7 @@ _PROJECTION_TABLES = {
     "account_balances": [AccountBalanceModel],
     "transaction_history": [TransactionHistoryModel],
     "suspicious_activity": [SuspiciousActivityModel],
+    "customer_accounts": [CustomerAccountModel],
 }
 
 

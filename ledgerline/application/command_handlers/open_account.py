@@ -29,6 +29,8 @@ class OpenAccountHandler:
             owner_id=command.owner_id,
             currency=command.currency,
             customer_id=command.customer_id,
+            account_type=command.account_type,
+            nickname=command.nickname,
         )
         uow.accounts.save(account)
         return account_id

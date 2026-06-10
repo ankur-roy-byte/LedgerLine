@@ -48,6 +48,8 @@ class Account:
         self.id: uuid.UUID = account_id
         self.owner_id: uuid.UUID | None = None
         self.customer_id: uuid.UUID | None = None
+        self.account_type: str = "SAVINGS"
+        self.nickname: str | None = None
         self.currency: Currency | None = None
         self.balance: Money | None = None
         self.is_frozen: bool = False
@@ -94,6 +96,8 @@ class Account:
             case AccountOpened():
                 self.owner_id = event.owner_id
                 self.customer_id = event.customer_id
+                self.account_type = event.account_type
+                self.nickname = event.nickname
                 self.currency = event.currency
                 self.balance = Money.zero(event.currency)
                 self.is_frozen = False
@@ -121,6 +125,8 @@ class Account:
         owner_id: uuid.UUID,
         currency: Currency | str,
         customer_id: uuid.UUID | None = None,
+        account_type: str = "SAVINGS",
+        nickname: str | None = None,
     ) -> None:
         if self.is_open:
             raise AlreadyOpenedError(f"Account {self.id} is already open")
@@ -130,6 +136,8 @@ class Account:
                 owner_id=owner_id,
                 currency=Currency.parse(currency),
                 customer_id=customer_id,
+                account_type=account_type,
+                nickname=nickname,
             )
         )
 

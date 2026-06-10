@@ -10,6 +10,9 @@ from ledgerline.domain.value_objects import Currency
 from ledgerline.infrastructure.projections.account_balance_projector import (
     AccountBalanceProjector,
 )
+from ledgerline.infrastructure.projections.customer_accounts_projector import (
+    CustomerAccountsProjector,
+)
 from ledgerline.infrastructure.projections.runner import ProjectionRunner
 from ledgerline.infrastructure.projections.suspicious_activity_projector import (
     SuspiciousActivityProjector,
@@ -41,5 +44,6 @@ def build_projection_runner(config: Mapping) -> ProjectionRunner:
             AccountBalanceProjector(),
             TransactionHistoryProjector(),
             SuspiciousActivityProjector(policy),
+            CustomerAccountsProjector(),
         ]
     )

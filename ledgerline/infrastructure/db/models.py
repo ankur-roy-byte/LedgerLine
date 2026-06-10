@@ -183,8 +183,24 @@ class AccountBalanceModel(db.Model):
     currency: Mapped[str] = mapped_column(String(3), nullable=False)
     balance: Mapped[Decimal] = mapped_column(Numeric(20, 4), nullable=False)
     is_frozen: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    account_type: Mapped[str] = mapped_column(String(20), nullable=False, default="SAVINGS")
+    nickname: Mapped[str | None] = mapped_column(String(100), nullable=True)
     last_event_seq: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class CustomerAccountModel(db.Model):
+    """One row per (customer, account) link — the source of truth for
+    "what accounts does this customer hold?" (never stored in the aggregate)."""
+
+    __tablename__ = "customer_accounts"
+
+    customer_id: Mapped[uuid.UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True)
+    account_id: Mapped[uuid.UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False)
+    account_type: Mapped[str] = mapped_column(String(20), nullable=False)
+    nickname: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
 class TransactionHistoryModel(db.Model):

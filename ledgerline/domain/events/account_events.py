@@ -21,6 +21,8 @@ class AccountOpened(Event):
     # Links the account to a KYC-verified Customer aggregate (optional for
     # standalone accounts; required by the customer-scoped open endpoint).
     customer_id: uuid.UUID | None = None
+    account_type: str = "SAVINGS"  # SAVINGS | CURRENT | FIXED_DEPOSIT
+    nickname: str | None = None
 
 
 @dataclass(frozen=True, kw_only=True)

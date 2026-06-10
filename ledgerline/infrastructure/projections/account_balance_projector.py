@@ -54,6 +54,8 @@ class AccountBalanceProjector:
                         currency=event.currency.value,
                         balance=Decimal("0"),
                         is_frozen=False,
+                        account_type=event.account_type,
+                        nickname=event.nickname,
                         last_event_seq=seq,
                         updated_at=datetime.now(timezone.utc),
                     )
