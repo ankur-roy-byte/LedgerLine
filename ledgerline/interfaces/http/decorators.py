@@ -7,6 +7,7 @@ its response; retries replay that response instead of re-running the command.
 """
 from __future__ import annotations
 
+import time
 import uuid
 from functools import wraps
 from typing import Any, Callable
@@ -69,6 +70,34 @@ def idempotent(scope: str) -> Callable:
                 # Failed → release the claim so the client may legitimately retry.
                 store.release(scoped)
                 raise
+
+        return wrapper
+
+    return decorator
+
+
+def rate_limit(*, limit: int, window: int, scope: str) -> Callable:
+    """Fixed-window per-client rate limit, backed by Redis.
+
+    Keyed by client IP + scope + time bucket. ``INCR`` + ``EXPIRE`` makes the
+    counter atomic and self-cleaning. Disabled when ``RATELIMIT_ENABLED`` is
+    False (tests) so suites don't have to reason about throttling.
+    """
+
+    def decorator(fn: Callable) -> Callable:
+        @wraps(fn)
+        def wrapper(*args: Any, **kwargs: Any):
+            if current_app.config.get("RATELIMIT_ENABLED", True) is False:
+                return fn(*args, **kwargs)
+            redis = container().redis
+            client = request.remote_addr or "anonymous"
+            key = f"rl:{scope}:{client}:{int(time.time() // window)}"
+            count = redis.incr(key)
+            if count == 1:
+                redis.expire(key, window)
+            if count > limit:
+                return jsonify(error_body("rate_limited", "Too many requests, slow down")), 429
+            return fn(*args, **kwargs)
 
         return wrapper
 

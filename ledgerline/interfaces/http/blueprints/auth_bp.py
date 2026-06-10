@@ -13,12 +13,14 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from ledgerline.errors import error_body
 from ledgerline.extensions import db
 from ledgerline.infrastructure.db.models import UserModel
+from ledgerline.interfaces.http.decorators import rate_limit
 from ledgerline.interfaces.http.schemas.accounts import LoginSchema, RegisterSchema
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/auth")
 
 
 @auth_bp.post("/register")
+@rate_limit(limit=5, window=3600, scope="register")
 def register():
     data = RegisterSchema().load(request.get_json(force=True))
     existing = db.session.query(UserModel).filter_by(email=data["email"]).first()
@@ -35,6 +37,7 @@ def register():
 
 
 @auth_bp.post("/login")
+@rate_limit(limit=10, window=60, scope="login")
 def login():
     data = LoginSchema().load(request.get_json(force=True))
     user = db.session.query(UserModel).filter_by(email=data["email"]).first()

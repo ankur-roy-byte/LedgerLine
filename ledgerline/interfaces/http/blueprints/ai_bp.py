@@ -18,12 +18,10 @@ from ledgerline.extensions import db
 from ledgerline.infrastructure.db.models import LLMQueryModel
 from ledgerline.infrastructure.llm.anthropic_client import CircuitOpenError
 from ledgerline.infrastructure.llm.readonly_sql import ReadOnlySqlTool, SqlNotAllowed
-from ledgerline.interfaces.http.decorators import container, current_user_id
+from ledgerline.interfaces.http.decorators import container, current_user_id, rate_limit
 from ledgerline.interfaces.http.schemas.ai import AskSchema
 
 ai_bp = Blueprint("ai", __name__, url_prefix="/ai")
-
-_RATE_LIMIT = 10  # requests/minute/user
 
 SYSTEM_PROMPT = """You are LedgerLine's banking analytics assistant.
 
@@ -59,22 +57,11 @@ TOOLS = [
 ]
 
 
-def _rate_limited(user_id) -> bool:
-    redis = container().redis
-    key = f"airate:{user_id}:{int(time.time() // 60)}"
-    count = redis.incr(key)
-    if count == 1:
-        redis.expire(key, 60)
-    return count > _RATE_LIMIT
-
-
 @ai_bp.post("/ask")
 @jwt_required()
+@rate_limit(limit=10, window=60, scope="ai")
 def ask():
     user_id = current_user_id()
-    if _rate_limited(user_id):
-        return jsonify(error_body("rate_limited", "Too many AI requests; try again shortly")), 429
-
     data = AskSchema().load(request.get_json(force=True))
 
     cfg = container().app.config
