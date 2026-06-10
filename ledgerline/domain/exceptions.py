@@ -74,3 +74,16 @@ class CustomerNotVerifiedError(DomainError):
 
 class EmailAlreadyRegisteredError(DomainError):
     """The email is already in use by another customer."""
+
+
+# --- Cards / authorization ---
+class InvalidCardStateError(DomainError):
+    """An illegal card lifecycle transition was attempted."""
+
+
+class CardNotActiveError(DomainError):
+    """The card must be ACTIVE for this operation (e.g. authorization)."""
+
+
+class AuthorizationNotFoundError(DomainError):
+    """No matching hold/authorization for settlement or void."""
