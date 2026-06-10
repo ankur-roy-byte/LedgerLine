@@ -85,6 +85,21 @@ def test_large_withdrawal_flagged_over_threshold():
     assert finding.rule == RULE_LARGE_WITHDRAWAL
 
 
+def test_per_currency_thresholds():
+    policy = SuspiciousActivityPolicy(
+        large_withdrawal_thresholds={Currency.INR: Decimal("50000"), Currency.USD: Decimal("600")},
+        default_threshold=Decimal("50000"),
+    )
+    inr = MoneyWithdrawn(
+        aggregate_id=uuid.uuid4(), amount=Decimal("60000"), currency=Currency.INR, destination="x"
+    )
+    usd = MoneyWithdrawn(
+        aggregate_id=uuid.uuid4(), amount=Decimal("60"), currency=Currency.USD, destination="x"
+    )
+    assert policy.check_large_withdrawal(inr) is not None  # ₹60,000 flags
+    assert policy.check_large_withdrawal(usd) is None  # $60 does not
+
+
 def test_large_withdrawal_not_flagged_at_threshold():
     ev = MoneyWithdrawn(
         aggregate_id=uuid.uuid4(),
