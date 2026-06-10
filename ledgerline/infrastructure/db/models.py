@@ -23,6 +23,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
@@ -65,6 +66,40 @@ class SnapshotModel(db.Model):
     state: Mapped[dict] = mapped_column(JSONB, nullable=False)
     taken_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class OutboxModel(db.Model):
+    """Transactional outbox.
+
+    Written in the SAME transaction as the event rows, so an event and its
+    intent-to-publish are atomically durable. A separate publisher worker drains
+    unpublished rows into Redis Streams. This removes the dual-write between
+    Postgres and Redis on the request path.
+    """
+
+    __tablename__ = "outbox"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    event_id: Mapped[uuid.UUID] = mapped_column(PGUUID(as_uuid=True), unique=True, nullable=False)
+    aggregate_id: Mapped[uuid.UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
+    event_type: Mapped[str] = mapped_column(Text, nullable=False)
+    payload: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    metadata_: Mapped[dict] = mapped_column("metadata", JSONB, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    __table_args__ = (
+        # Keeps the publisher's polling query O(unpublished), not O(all events).
+        Index(
+            "idx_outbox_unpublished",
+            "id",
+            postgresql_where=text("published_at IS NULL"),
+        ),
     )
 
 
