@@ -1,0 +1,63 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ledgerline"
+version = "0.1.0"
+description = "Event-sourced banking microservice in Flask (CQRS + Saga)"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "LedgerLine" }]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["ledgerline*"]
+
+[tool.black]
+line-length = 100
+target-version = ["py311"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["ledgerline", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "C4", "SIM", "TID"]
+ignore = ["B008"]  # function calls in defaults (Flask/click idioms)
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101"]
+
+# The central architectural rule, enforced by mypy strictness:
+# the domain layer is pure Python with no framework imports.
+[tool.mypy]
+python_version = "3.11"
+warn_unused_configs = true
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = "ledgerline.domain.*"
+disallow_untyped_defs = true
+disallow_any_generics = true
+disallow_incomplete_defs = true
+no_implicit_optional = true
+warn_return_any = true
+strict_equality = true
+check_untyped_defs = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra -q"
+markers = [
+    "domain: pure domain tests (no infra, run in milliseconds)",
+    "integration: requires Postgres and/or Redis",
+    "e2e: drives HTTP and polls projections",
+]
+
+[tool.coverage.run]
+branch = true
+source = ["ledgerline"]
