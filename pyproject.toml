@@ -61,3 +61,8 @@ markers = [
 [tool.coverage.run]
 branch = true
 source = ["ledgerline"]
+
+[tool.bandit]
+exclude_dirs = ["tests", "migrations", ".venv"]
+# B101: asserts are used as internal invariants, not for runtime validation.
+skips = ["B101"]

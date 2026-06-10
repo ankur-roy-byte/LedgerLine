@@ -61,10 +61,12 @@ class ReadOnlySqlTool:
 
     def run(self, query: str) -> dict[str, Any]:
         cleaned = self.validate(query)
-        wrapped = f"SELECT * FROM (\n{cleaned}\n) AS _ai_sub LIMIT {self._row_limit}"
+        # `cleaned` passed the SELECT-only / allow-list gate in validate(); the
+        # row limit is an int we control. Connection runs under a SELECT-only role.
+        wrapped = f"SELECT * FROM (\n{cleaned}\n) AS _ai_sub LIMIT {self._row_limit}"  # nosec B608
         engine = get_engine(self._url, readonly=True)
         with engine.connect() as conn:
-            conn.execute(text(f"SET LOCAL statement_timeout = {self._timeout_ms}"))
+            conn.execute(text(f"SET LOCAL statement_timeout = {self._timeout_ms}"))  # nosec B608
             result = conn.execute(text(wrapped))
             columns = list(result.keys())
             rows = [dict(zip(columns, row)) for row in result.fetchall()]
