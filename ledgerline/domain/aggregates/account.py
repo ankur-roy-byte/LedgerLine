@@ -23,6 +23,8 @@ from ledgerline.domain.events import (
     AccountOpened,
     AccountUnfrozen,
     Event,
+    FundsHeld,
+    FundsReleased,
     MoneyDeposited,
     MoneyWithdrawn,
     TransferCredited,
@@ -32,6 +34,7 @@ from ledgerline.domain.exceptions import (
     AccountFrozenError,
     AccountNotFrozenError,
     AlreadyOpenedError,
+    AuthorizationNotFoundError,
     CurrencyMismatchError,
     DomainError,
     InsufficientFundsError,
@@ -53,6 +56,8 @@ class Account:
         self.currency: Currency | None = None
         self.balance: Money | None = None
         self.is_frozen: bool = False
+        self.held: Money | None = None  # total funds held by open authorizations
+        self._holds: dict[str, Decimal] = {}  # auth_id -> held amount
         self.version: int = 0
         self.changes: list[Event] = []
 
@@ -71,11 +76,18 @@ class Account:
     def from_snapshot(cls, account_id: uuid.UUID, state: dict[str, Any], version: int) -> "Account":
         account = cls(account_id)
         account.owner_id = uuid.UUID(state["owner_id"]) if state.get("owner_id") else None
+        account.customer_id = uuid.UUID(state["customer_id"]) if state.get("customer_id") else None
+        account.account_type = state.get("account_type", "SAVINGS")
+        account.nickname = state.get("nickname")
         currency = Currency.parse(state["currency"]) if state.get("currency") else None
         account.currency = currency
         account.balance = (
             Money(Decimal(state["balance"]), currency) if currency is not None else None
         )
+        account.held = (
+            Money(Decimal(state.get("held", "0")), currency) if currency is not None else None
+        )
+        account._holds = {k: Decimal(v) for k, v in (state.get("holds") or {}).items()}
         account.is_frozen = bool(state["is_frozen"])
         account.version = version
         return account
@@ -83,8 +95,13 @@ class Account:
     def to_snapshot(self) -> dict[str, Any]:
         return {
             "owner_id": str(self.owner_id) if self.owner_id else None,
+            "customer_id": str(self.customer_id) if self.customer_id else None,
+            "account_type": self.account_type,
+            "nickname": self.nickname,
             "currency": self.currency.value if self.currency else None,
             "balance": str(self.balance.amount) if self.balance else None,
+            "held": str(self.held.amount) if self.held else "0",
+            "holds": {k: str(v) for k, v in self._holds.items()},
             "is_frozen": self.is_frozen,
         }
 
@@ -100,7 +117,14 @@ class Account:
                 self.nickname = event.nickname
                 self.currency = event.currency
                 self.balance = Money.zero(event.currency)
+                self.held = Money.zero(event.currency)
                 self.is_frozen = False
+            case FundsHeld():
+                self.held = self._held().add(Money(event.amount, event.currency))
+                self._holds[str(event.auth_id)] = Money(event.amount, event.currency).amount
+            case FundsReleased():
+                amount = self._holds.pop(str(event.auth_id), Decimal("0"))
+                self.held = self._held().subtract(Money(amount, self._ccy()))
             case MoneyDeposited():
                 self.balance = self._bal().add(Money(event.amount, event.currency))
             case MoneyWithdrawn():
@@ -243,6 +267,42 @@ class Account:
         )
 
     # ------------------------------------------------------------------ #
+    # Card authorization holds
+    # ------------------------------------------------------------------ #
+    def authorize_hold(
+        self, auth_id: uuid.UUID, amount: Decimal | str | int, expires_at: datetime
+    ) -> None:
+        """Place a hold against *available* funds (balance minus existing holds)."""
+        self._require_open()
+        self._guard_not_frozen()
+        money = self._positive(amount)
+        if self.available < money:
+            raise InsufficientFundsError(f"Available {self.available} < authorization {money}")
+        self._record(
+            FundsHeld(
+                aggregate_id=self.id,
+                auth_id=auth_id,
+                amount=money.amount,
+                currency=self._ccy(),
+                expires_at=expires_at,
+            )
+        )
+
+    def release_hold(self, auth_id: uuid.UUID, reason: str) -> None:
+        self._require_open()
+        if str(auth_id) not in self._holds:
+            raise AuthorizationNotFoundError(f"No open hold for authorization {auth_id}")
+        self._record(FundsReleased(aggregate_id=self.id, auth_id=auth_id, reason=reason))
+
+    @property
+    def available(self) -> Money:
+        """Balance minus held funds — what a new authorization can draw on."""
+        return self._bal().subtract(self._held())
+
+    def held_for(self, auth_id: uuid.UUID) -> Decimal | None:
+        return self._holds.get(str(auth_id))
+
+    # ------------------------------------------------------------------ #
     # Repository protocol
     # ------------------------------------------------------------------ #
     def pull_changes(self) -> list[Event]:
@@ -276,6 +336,10 @@ class Account:
     def _bal(self) -> Money:
         assert self.balance is not None  # guaranteed by _require_open
         return self.balance
+
+    def _held(self) -> Money:
+        assert self.held is not None  # guaranteed by _require_open
+        return self.held
 
     def _positive(self, amount: Decimal | str | int) -> Money:
         money = Money(Decimal(str(amount)), self._ccy())

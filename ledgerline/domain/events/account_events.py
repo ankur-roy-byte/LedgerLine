@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
+from datetime import datetime
 from decimal import Decimal
 
 from ledgerline.domain.events.base import Event
@@ -37,6 +38,20 @@ class MoneyWithdrawn(Event):
     amount: Decimal
     currency: Currency
     destination: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class FundsHeld(Event):
+    auth_id: uuid.UUID
+    amount: Decimal
+    currency: Currency
+    expires_at: datetime
+
+
+@dataclass(frozen=True, kw_only=True)
+class FundsReleased(Event):
+    auth_id: uuid.UUID
+    reason: str
 
 
 @dataclass(frozen=True, kw_only=True)

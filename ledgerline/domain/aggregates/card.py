@@ -15,15 +15,24 @@ import uuid
 from datetime import datetime
 from typing import Iterable
 
+from decimal import Decimal
+
 from ledgerline.domain.events import Event
 from ledgerline.domain.events.card_events import (
+    AuthorizationApproved,
+    AuthorizationDeclined,
+    AuthorizationRequested,
     CardActivated,
     CardCancelled,
     CardIssued,
     CardLocked,
     CardUnlocked,
 )
-from ledgerline.domain.exceptions import DomainError, InvalidCardStateError
+from ledgerline.domain.exceptions import (
+    CardNotActiveError,
+    DomainError,
+    InvalidCardStateError,
+)
 
 CARD_INACTIVE = "INACTIVE"
 CARD_ACTIVE = "ACTIVE"
@@ -63,6 +72,8 @@ class Card:
                 self.status = CARD_ACTIVE
             case CardCancelled():
                 self.status = CARD_CANCELLED
+            case AuthorizationRequested() | AuthorizationApproved() | AuthorizationDeclined():
+                pass  # authorization outcome is tracked on the account/projection
             case _:
                 raise DomainError(f"Card cannot apply {type(event).__name__}")
         self.version += 1
@@ -99,6 +110,33 @@ class Card:
         if self.version == 0:
             raise InvalidCardStateError("Card not issued")
         self._record(CardCancelled(aggregate_id=self.id, card_id=self.id))
+
+    # --- authorization (the card's half; money side is on the Account) ---
+    def request_authorization(
+        self, auth_id: uuid.UUID, merchant: str, amount: Decimal, expires_at: datetime
+    ) -> None:
+        if not self.is_active:
+            raise CardNotActiveError(f"Card {self.id} is {self.status}, cannot authorize")
+        self._record(
+            AuthorizationRequested(
+                aggregate_id=self.id,
+                card_id=self.id,
+                auth_id=auth_id,
+                merchant=merchant,
+                amount=amount,
+                expires_at=expires_at,
+            )
+        )
+
+    def approve_authorization(self, auth_id: uuid.UUID) -> None:
+        self._record(AuthorizationApproved(aggregate_id=self.id, card_id=self.id, auth_id=auth_id))
+
+    def decline_authorization(self, auth_id: uuid.UUID, reason: str) -> None:
+        self._record(
+            AuthorizationDeclined(
+                aggregate_id=self.id, card_id=self.id, auth_id=auth_id, reason=reason
+            )
+        )
 
     # --- repository protocol ---
     def pull_changes(self) -> list[Event]:

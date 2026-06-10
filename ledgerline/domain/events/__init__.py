@@ -5,6 +5,8 @@ from ledgerline.domain.events.account_events import (
     AccountFrozen,
     AccountOpened,
     AccountUnfrozen,
+    FundsHeld,
+    FundsReleased,
     MoneyDeposited,
     MoneyWithdrawn,
 )
@@ -49,6 +51,8 @@ EVENT_TYPES: dict[str, type[Event]] = {
         MoneyWithdrawn,
         AccountFrozen,
         AccountUnfrozen,
+        FundsHeld,
+        FundsReleased,
         TransferInitiated,
         TransferDebited,
         TransferCredited,
