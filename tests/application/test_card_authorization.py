@@ -12,6 +12,7 @@ from ledgerline.domain.commands import DepositMoney, OpenAccount
 from ledgerline.domain.commands.card_commands import (
     ActivateCard,
     IssueCard,
+    ReleaseExpiredHold,
     RequestAuthorization,
     SettleAuthorization,
     VoidAuthorization,
@@ -71,6 +72,22 @@ def test_settlement_over_cap_rejected(world):
     )
     with pytest.raises(InvalidAmountError):
         bus.dispatch(SettleAuthorization(auth_id=auth_id, settled_amount=Decimal("200")))
+
+
+def test_approved_authorization_schedules_expiry_and_can_be_released(world):
+    bus, account_id, card_id = _active_card_on_funded_account(world, fund="1000")
+    auth_id, _ = bus.dispatch(
+        RequestAuthorization(card_id=card_id, merchant="x", amount=Decimal("100"))
+    )
+    # an expiry release was scheduled for this authorization
+    assert any(
+        ct == "ReleaseExpiredHold" and p["auth_id"] == str(auth_id)
+        for ct, p, _at in world.scheduler.scheduled
+    )
+    # firing it (as the dispatcher would) releases the hold
+    bus.dispatch(ReleaseExpiredHold(auth_id=auth_id))
+    acc = AccountRepository(world.store).load(account_id)
+    assert acc.available.amount == Decimal("1000.0000")
 
 
 def test_void_releases_without_withdrawal(world):

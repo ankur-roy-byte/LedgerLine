@@ -66,6 +66,11 @@ class AuthSettleSaga:
             card.approve_authorization(auth_id)
             uow.accounts.save(account)
             record.status = AUTH_APPROVED
+            # Schedule auto-release of the hold at expiry; idempotent if the
+            # authorization is settled/voided before then.
+            uow.scheduler.schedule(
+                "ReleaseExpiredHold", {"auth_id": str(auth_id)}, expires_at
+            )
         except DomainError as exc:
             card.decline_authorization(auth_id, str(exc))
             record.status = AUTH_DECLINED

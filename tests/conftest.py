@@ -103,6 +103,7 @@ class World:
         bus.register(VerifyKyc, VerifyKycHandler())
 
         from ledgerline.application.command_handlers.card_authorization import (
+            ReleaseExpiredHoldHandler,
             RequestAuthorizationHandler,
             SettleAuthorizationHandler,
             VoidAuthorizationHandler,
@@ -117,6 +118,7 @@ class World:
             ActivateCard,
             IssueCard,
             LockCard,
+            ReleaseExpiredHold,
             RequestAuthorization,
             SettleAuthorization,
             VoidAuthorization,
@@ -129,6 +131,7 @@ class World:
         bus.register(RequestAuthorization, RequestAuthorizationHandler(auth_saga))
         bus.register(SettleAuthorization, SettleAuthorizationHandler(auth_saga))
         bus.register(VoidAuthorization, VoidAuthorizationHandler(auth_saga))
+        bus.register(ReleaseExpiredHold, ReleaseExpiredHoldHandler(auth_saga))
         return bus
 
 
