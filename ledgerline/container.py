@@ -89,6 +89,7 @@ class Container:
         from ledgerline.infrastructure.repositories.card_repository import CardRepository
         from ledgerline.infrastructure.repositories.customer_repository import CustomerRepository
         from ledgerline.infrastructure.repositories.transfer_saga_store import PostgresSagaStore
+        from ledgerline.infrastructure.scheduler.postgres_scheduler import PostgresScheduler
 
         session = self._session(session)
         store = self.event_store(session)
@@ -108,6 +109,7 @@ class Container:
             message_bus=self.message_bus(),
             sagas=PostgresSagaStore(session),
             authorizations=PostgresAuthorizationStore(session),
+            scheduler=PostgresScheduler(session),
         )
 
     def command_bus(self, session=None) -> CommandBus:

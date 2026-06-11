@@ -28,6 +28,7 @@ from ledgerline.application.ports.event_store import IEventStore
 from ledgerline.application.ports.message_bus import IMessageBus
 from ledgerline.application.ports.repository import IAccountRepository
 from ledgerline.application.ports.saga_store import ISagaStore
+from ledgerline.application.ports.scheduler import IScheduler
 
 
 class IUnitOfWork(Protocol):
@@ -38,6 +39,7 @@ class IUnitOfWork(Protocol):
     bus: IMessageBus
     sagas: ISagaStore
     authorizations: IAuthorizationStore
+    scheduler: IScheduler
 
     def __enter__(self) -> "IUnitOfWork": ...
     def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None: ...
@@ -57,6 +59,7 @@ class UnitOfWork:
         message_bus: IMessageBus,
         sagas: ISagaStore,
         authorizations: IAuthorizationStore,
+        scheduler: IScheduler,
     ) -> None:
         self._session = session
         self.events = event_store
@@ -66,6 +69,7 @@ class UnitOfWork:
         self.bus = message_bus
         self.sagas = sagas
         self.authorizations = authorizations
+        self.scheduler = scheduler
 
     def __enter__(self) -> "UnitOfWork":
         return self

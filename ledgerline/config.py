@@ -66,6 +66,9 @@ class Config:
     CARD_HOLD_DAYS = int(os.getenv("CARD_HOLD_DAYS", "7"))
     CARD_MAX_SETTLE_OVER_PCT = os.getenv("CARD_MAX_SETTLE_OVER_PCT", "0.25")
 
+    # --- Scheduler ---
+    SCHEDULER_POLL_INTERVAL_MS = int(os.getenv("SCHEDULER_POLL_INTERVAL_MS", "1000"))
+
     # --- LLM extension ---
     LLM_PROVIDER = os.getenv("LLM_PROVIDER", "anthropic")
     ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")

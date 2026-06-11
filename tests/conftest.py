@@ -20,6 +20,7 @@ from tests.fakes import (
     InMemoryEventStore,
     InMemoryMessageBus,
     InMemorySagaStore,
+    InMemoryScheduler,
 )
 
 
@@ -29,6 +30,7 @@ class World:
     bus: InMemoryMessageBus
     sagas: InMemorySagaStore
     auths: InMemoryAuthorizationStore
+    scheduler: InMemoryScheduler
 
     def unit_of_work(self) -> UnitOfWork:
         from ledgerline.infrastructure.repositories.card_repository import CardRepository
@@ -43,6 +45,7 @@ class World:
             message_bus=self.bus,
             sagas=self.sagas,
             authorizations=self.auths,
+            scheduler=self.scheduler,
         )
 
     def command_bus(self) -> CommandBus:
@@ -136,4 +139,5 @@ def world() -> World:
         InMemoryMessageBus(),
         InMemorySagaStore(),
         InMemoryAuthorizationStore(),
+        InMemoryScheduler(),
     )

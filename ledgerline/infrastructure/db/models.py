@@ -153,6 +153,34 @@ class TransferSagaModel(db.Model):
     processed_event_ids: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
 
 
+class ScheduledCommandModel(db.Model):
+    """A command to dispatch at a future time (hold expiry, standing orders,
+    interest accrual). Claimed with FOR UPDATE SKIP LOCKED so dispatchers scale."""
+
+    __tablename__ = "scheduled_commands"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    command_type: Mapped[str] = mapped_column(Text, nullable=False)
+    payload: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    scheduled_for: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="PENDING")
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    claimed_by: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+    __table_args__ = (
+        Index(
+            "idx_scheduled_due",
+            "scheduled_for",
+            postgresql_where=text("status = 'PENDING'"),
+        ),
+    )
+
+
 class LLMQueryModel(db.Model):
     """Side audit log for the AI endpoint (NOT an event-sourced aggregate)."""
 

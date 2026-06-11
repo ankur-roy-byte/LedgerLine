@@ -150,6 +150,14 @@ class InMemoryAuthorizationStore:
         self._records[record.auth_id] = record
 
 
+class InMemoryScheduler:
+    def __init__(self) -> None:
+        self.scheduled: list[tuple[str, dict, object]] = []
+
+    def schedule(self, command_type: str, payload: dict, at) -> None:
+        self.scheduled.append((command_type, payload, at))
+
+
 class InMemoryIdempotencyStore:
     def __init__(self) -> None:
         self._data: dict[str, StoredResponse | None] = {}

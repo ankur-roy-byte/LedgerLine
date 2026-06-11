@@ -53,6 +53,18 @@ services:
         condition: service_healthy
     command: python -m ledgerline.interfaces.workers.outbox_publisher
 
+  scheduler-dispatcher:
+    build:
+      context: .
+      dockerfile: docker/worker.Dockerfile
+    env_file: .env
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: python -m ledgerline.interfaces.workers.scheduler_dispatcher
+
   db:
     image: postgres:15-alpine
     environment:
