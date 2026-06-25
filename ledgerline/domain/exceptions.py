@@ -87,3 +87,8 @@ class CardNotActiveError(DomainError):
 
 class AuthorizationNotFoundError(DomainError):
     """No matching hold/authorization for settlement or void."""
+
+
+# --- Standing orders ---
+class InvalidStandingOrderStateError(DomainError):
+    """An illegal standing-order transition was attempted."""

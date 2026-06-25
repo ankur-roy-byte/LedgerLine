@@ -33,6 +33,15 @@ from ledgerline.domain.events.customer_events import (
     KycVerified,
     PhoneAdded,
 )
+from ledgerline.domain.events.standing_order_events import (
+    StandingOrderCancelled,
+    StandingOrderCompleted,
+    StandingOrderCreated,
+    StandingOrderExecuted,
+    StandingOrderExecutionFailed,
+    StandingOrderPaused,
+    StandingOrderResumed,
+)
 from ledgerline.domain.events.transfer_events import (
     TransferCompleted,
     TransferConverted,
